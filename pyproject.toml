@@ -37,7 +37,7 @@ dev = [
     "coverage [toml]",
     "pytest",
     "pytest-cov",
-    "ruff",
+    "ruff==0.15.15",  # pinned: lint uses select=ALL, so new ruff releases add rules
     "sphinx",
     "sphinx_rtd_theme",
     "sphinx-autoapi",
@@ -109,6 +109,8 @@ ignore = [
     "D104", # Missing public package docstring
     "D105", # Missing docstring in magic method
     "D107", # Missing docstring in `__init__`
+    "CPY001",  # no per-file copyright headers; licence is in LICENSE
+    "PLR0917", # scientific functions legitimately take many positional args
 ]
 pydocstyle.convention = "google"
 
