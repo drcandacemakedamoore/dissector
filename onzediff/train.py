@@ -48,14 +48,14 @@ import time
 import torch
 from dataset import ALL_MUSCLE_CHOICES
 from dataset import ASIAN_GT_LABEL
+from dataset import MYOSEGMENTUM_GT_LABELS
+from dataset import SHEFFIELD_GT_LABEL
+from dataset import DixonThighDataset
 from dataset import discover_asian_samples
 from dataset import discover_asian_subjects
 from dataset import discover_myosegmentum_samples
 from dataset import discover_sheffield_samples
 from dataset import discover_subjects
-from dataset import DixonThighDataset
-from dataset import MYOSEGMENTUM_GT_LABELS
-from dataset import SHEFFIELD_GT_LABEL
 from dataset import train_val_split
 from diffusion import GaussianDiffusion
 from torch import optim

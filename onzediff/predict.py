@@ -87,6 +87,8 @@ def segment_volume(
         n_adjacent: Number of adjacent slices stacked as input channels.
         body_oval_output: When True, zero the predicted mask outside the body
             oval, forcing predictions to stay inside the detected body region.
+        use_body_oval: When True, zero the input channels outside the body
+            oval. Must match how the checkpoint was trained.
 
     Returns:
         Binary uint8 volume of shape (D, H_orig, W_orig).
@@ -110,11 +112,13 @@ def segment_volume(
         for offset in range(-half, half + 1):
             si = int(np.clip(sl + offset, 0, D - 1))
             w_sl = _norm(w_arr[si])
-            w_sl[~body_mask] = 0.0
+            if use_body_oval:
+                w_sl[~body_mask] = 0.0
             channels.append(torch.from_numpy(w_sl).unsqueeze(0))
             if ff_arr is not None:
                 ff_sl = _norm(ff_arr[si])
-                ff_sl[~body_mask] = 0.0
+                if use_body_oval:
+                    ff_sl[~body_mask] = 0.0
                 channels.append(torch.from_numpy(ff_sl).unsqueeze(0))
 
         img_t = torch.cat(channels, dim=0) * 2.0 - 1.0   # (C, H, W) in [-1, 1]
@@ -142,7 +146,8 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     os.makedirs(args.out_dir, exist_ok=True)
 
-    best_ckpt = os.path.join(args.ckpt_dir, f"{args.muscle}_best.pt")
+    tag = args.muscle if args.use_body_oval else f"{args.muscle}_nomask"
+    best_ckpt = os.path.join(args.ckpt_dir, f"{tag}_best.pt")
     if not os.path.exists(best_ckpt):
         raise FileNotFoundError(f"Checkpoint not found: {best_ckpt}")
 
@@ -195,6 +200,7 @@ def main() -> None:
                 model, diffusion, wpath, ff_path,
                 args.img_size, device, args.ddim_steps, n_adjacent,
                 body_oval_output=args.body_oval_output,
+                use_body_oval=args.use_body_oval,
             )
             print(f"{int(pred.sum()):,} positive voxels")
 

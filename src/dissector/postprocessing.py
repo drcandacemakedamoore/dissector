@@ -49,24 +49,25 @@ Requires ``scikit-image``::
 """
 
 from __future__ import annotations
-
 import warnings
-from collections.abc import Sequence
-from typing import Optional, Union
-
+from typing import TYPE_CHECKING
 import numpy as np
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
 try:
-    from skimage import measure, morphology
+    from skimage import measure
+    from skimage import morphology
 
     _has_skimage = True
 except ImportError:
     _has_skimage = False
 
 __all__ = [
-    "get_largest_connected_component_mask",
     "KeepLargestConnectedComponent",
     "RemoveSmallObjects",
+    "get_largest_connected_component_mask",
 ]
 
 # ---------------------------------------------------------------------------
@@ -76,11 +77,10 @@ __all__ = [
 
 def get_largest_connected_component_mask(
     img: np.ndarray,
-    connectivity: Optional[int] = None,
+    connectivity: int | None = None,
     num_components: int = 1,
 ) -> np.ndarray:
-    """Return a boolean mask containing only the *num_components* largest
-    connected components of *img*.
+    """Return a mask of the *num_components* largest connected components of *img*.
 
     Ported from ``monai.transforms.utils.get_largest_connected_component_mask``
     (MONAI, Apache 2.0, Copyright (c) MONAI Consortium).  GPU/CuPy path
@@ -97,10 +97,11 @@ def get_largest_connected_component_mask(
         Boolean array of the same shape as *img*.
     """
     if not _has_skimage:
-        raise RuntimeError(
+        msg = (
             "scikit-image is required for get_largest_connected_component_mask. "
             "Install with: conda install -c conda-forge scikit-image"
         )
+        raise RuntimeError(msg)
 
     features, num_features = measure.label(img, connectivity=connectivity, return_num=True)
 
@@ -159,16 +160,16 @@ class KeepLargestConnectedComponent:
 
     def __init__(
         self,
-        applied_labels: Optional[Union[Sequence[int], int]] = None,
-        is_onehot: Optional[bool] = None,
+        applied_labels: Sequence[int] | int | None = None,
+        is_onehot: bool | None = None,
         independent: bool = True,
-        connectivity: Optional[int] = None,
+        connectivity: int | None = None,
         num_components: int = 1,
     ) -> None:
         if applied_labels is not None:
             if isinstance(applied_labels, int):
                 applied_labels = (applied_labels,)
-            self.applied_labels: Optional[tuple[int, ...]] = tuple(applied_labels)
+            self.applied_labels: tuple[int, ...] | None = tuple(applied_labels)
         else:
             self.applied_labels = None
         self.is_onehot = is_onehot
@@ -182,7 +183,8 @@ class KeepLargestConnectedComponent:
         return tuple(int(v) for v in np.unique(img[0]) if v != 0)
 
     def __call__(self, img: np.ndarray) -> np.ndarray:
-        """
+        """Definition.
+
         Args:
             img: Shape ``(C, spatial_dim1[, spatial_dim2, ...])``.
 
@@ -252,7 +254,7 @@ class RemoveSmallObjects:
         transform = RemoveSmallObjects(min_size=100)
         out = transform(seg_onehot)
 
-        # Remove blobs smaller than 50 mm³ given 1.5×1.5×3 mm voxels
+        # Remove blobs smaller than 50 mm³ given 1.5*1.5*3 mm voxels
         transform = RemoveSmallObjects(min_size=50, by_measure=True,
                                        pixdim=(1.5, 1.5, 3.0))
         out = transform(seg_onehot)
@@ -279,7 +281,7 @@ class RemoveSmallObjects:
         connectivity: int = 1,
         independent_channels: bool = True,
         by_measure: bool = False,
-        pixdim: Optional[Union[Sequence[float], float]] = None,
+        pixdim: Sequence[float] | float | None = None,
     ) -> None:
         self.min_size = min_size
         self.connectivity = connectivity
@@ -288,7 +290,8 @@ class RemoveSmallObjects:
         self.pixdim = pixdim
 
     def __call__(self, img: np.ndarray) -> np.ndarray:
-        """
+        """Remove small objects from the input image.
+
         Args:
             img: Shape ``(C, spatial_dim1[, spatial_dim2, ...])``.
                 Data should be one-hotted.
@@ -297,10 +300,11 @@ class RemoveSmallObjects:
             Array of the same shape as *img*.
         """
         if not _has_skimage:
-            raise RuntimeError(
+            msg = (
                 "scikit-image is required for RemoveSmallObjects. "
                 "Install with: conda install -c conda-forge scikit-image"
             )
+            raise RuntimeError(msg)
 
         if len(np.unique(img)) == 1:
             return img

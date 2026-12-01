@@ -150,7 +150,7 @@ def train_val_split(
 class _Sample:
     """One trainable 2.5D slice, tagged with which loader it needs."""
 
-    __slots__ = ("source", "water_path", "ff_path", "gt_path", "slice_idx", "gt_label")
+    __slots__ = ("ff_path", "gt_label", "gt_path", "slice_idx", "source", "water_path")
 
     def __init__(self, source, water_path, ff_path, gt_path, slice_idx, gt_label: LabelSpec):
         self.source     = source       # 'myosegmentum' | 'sheffield' | 'asian'
@@ -175,8 +175,11 @@ def _read_sheffield_gt_volume(gt_path: str) -> np.ndarray:
 def discover_myosegmentum_samples(
     gt_base: str, subjects: list[str], muscle: str, min_fg_voxels: int = 50,
 ) -> list[_Sample]:
-    """muscle is a side-specific key, e.g. 'R_gracilis' -- this is the only
-    source with a left/right split, and only Gracilis/Sartorius are usable."""
+    """Find trainable MyoSegmenTUM slices for one side-specific muscle.
+
+    `muscle` is a side-specific key, e.g. 'R_gracilis' -- this is the only
+    source with a left/right split, and only Gracilis/Sartorius are usable.
+    """
     gt_label = MYOSEGMENTUM_GT_LABELS[muscle]
     samples: list[_Sample] = []
     for subj in subjects:
@@ -199,9 +202,11 @@ def discover_myosegmentum_samples(
             )
             ff_path = ff_path if os.path.exists(ff_path) else None
             gt_arr = sitk.GetArrayFromImage(sitk.ReadImage(gt_path))
-            for i in range(gt_arr.shape[0]):
-                if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels:
-                    samples.append(_Sample("myosegmentum", wpath, ff_path, gt_path, i, gt_label))
+            samples.extend(
+                _Sample("myosegmentum", wpath, ff_path, gt_path, i, gt_label)
+                for i in range(gt_arr.shape[0])
+                if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels
+            )
     return samples
 
 
@@ -209,7 +214,9 @@ def discover_sheffield_samples(
     dcm_dir: str, gt_dir: str, base_muscle: str,
     indices: list[str] | None = None, min_fg_voxels: int = 50,
 ) -> list[_Sample]:
-    """base_muscle must be a key of SHEFFIELD_GT_LABEL -- Sheffield is
+    """Find trainable Sheffield slices for one muscle.
+
+    `base_muscle` must be a key of SHEFFIELD_GT_LABEL -- Sheffield is
     single-leg (right thigh only), so there is no L/R choice here.
 
     dcm_dir: directory of Aug_N.dcm water images (e.g. ~/sheffeld/20440164).
@@ -234,17 +241,22 @@ def discover_sheffield_samples(
         if not os.path.exists(gt_path):
             continue
         gt_arr = _read_sheffield_gt_volume(gt_path)
-        for i in range(gt_arr.shape[0]):
-            if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels:
-                samples.append(_Sample("sheffield", wpath, None, gt_path, i, gt_label))
+        samples.extend(
+            _Sample("sheffield", wpath, None, gt_path, i, gt_label)
+            for i in range(gt_arr.shape[0])
+            if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels
+        )
     return samples
 
 
 def discover_asian_samples(
     asian_root: str, subjects: list[str], base_muscle: str, min_fg_voxels: int = 50,
 ) -> list[_Sample]:
-    """base_muscle must be a key of ASIAN_GT_LABEL -- the Asian GT is
-    unilateral (right-side only), so there is no L/R choice here either."""
+    """Find trainable Asian-dataset slices for one muscle.
+
+    `base_muscle` must be a key of ASIAN_GT_LABEL -- the Asian GT is
+    unilateral (right-side only), so there is no L/R choice here either.
+    """
     gt_label = ASIAN_GT_LABEL[base_muscle]
     samples: list[_Sample] = []
     for subj in subjects:
@@ -256,9 +268,11 @@ def discover_asian_samples(
         ff_path = os.path.join(thigh_dir, "Fat.nii.gz")
         ff_path = ff_path if os.path.exists(ff_path) else None
         gt_arr = sitk.GetArrayFromImage(sitk.ReadImage(gt_path))
-        for i in range(gt_arr.shape[0]):
-            if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels:
-                samples.append(_Sample("asian", water_path, ff_path, gt_path, i, gt_label))
+        samples.extend(
+            _Sample("asian", water_path, ff_path, gt_path, i, gt_label)
+            for i in range(gt_arr.shape[0])
+            if int(_match_labels(gt_arr[i], gt_label).sum()) >= min_fg_voxels
+        )
     return samples
 
 
